@@ -1,0 +1,32 @@
+name: end-wrapped
+
+# Mengembalikan README ke bentuk normal setelah 2026 selesai.
+# Tanpa penanda wrapped-2026 di README, workflow ini tidak melakukan apa-apa.
+on:
+  schedule:
+    - cron: "5 17 31 12 *" # 1 Januari 00:05 WIB
+    - cron: "5 5 1 1 *" # cadangan 12:05 WIB, kalau jadwal pertama terlewat
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Restore README
+        run: |
+          # kedua penanda wajib ada: tanpa penanda akhir, sed menghapus sampai akhir file
+          if ! grep -q '^<!-- wrapped-2026:start -->' README.md || ! grep -q '^<!-- wrapped-2026:end -->' README.md; then
+            echo "No wrapped-2026 block, nothing to do"
+            exit 0
+          fi
+          sed -i -e '/^<!-- wrapped-2026:start -->/,/^<!-- wrapped-2026:end -->/d' -e '/wrapped-2026:restore/d' -e 's/^## Arva Mada Jayastu/# Arva Mada Jayastu/' README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "Restore README after 2026 Wrapped"
+          git push -q
