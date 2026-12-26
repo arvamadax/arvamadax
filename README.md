@@ -1,4 +1,3 @@
-<!-- wrapped-2026:start -->
 # My 2026 Wrapped
 
 <picture>
@@ -7,7 +6,7 @@
 </picture>
 
 GitHub data from January 1 to December 26, 2026.
-<!-- wrapped-2026:end -->
+
 ## Arva Mada Jayastu
 
 Computer Engineering student at Universitas Brawijaya. I write C++ for microcontrollers and build the tools around them.
@@ -24,15 +23,6 @@ Computer Engineering student at Universitas Brawijaya. I write C++ for microcont
 | [IoT Home Monitoring](https://github.com/arvamadax/uap-asd) | Algorithms and Data Structures final project. Sensor monitoring in C++ without the STL. | C++ |
 | [personal-portfolio](https://github.com/arvamadax/personal-portfolio) | This portfolio, served from my own home server. | Next.js, Tailwind CSS, nginx |
 
-<!-- wrapped-2026:restore
-## Activity
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/arvamadax/arvamadax/output/activity-dark.svg">
-  <img alt="GitHub contributions since September 2025" src="https://raw.githubusercontent.com/arvamadax/arvamadax/output/activity-light.svg">
-</picture>
-
-wrapped-2026:restore -->
 ## Stack
 
 - **Languages:** C++, C, Python, TypeScript

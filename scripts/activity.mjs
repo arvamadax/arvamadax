@@ -12,8 +12,8 @@ const OUT = process.argv[2] || "dist";
 const H = { "User-Agent": USER, Accept: "application/vnd.github+json", ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
 
 const THEME = {
-  light: { ink: "#131416", muted: "#5b5e63", line: "#dcddda", empty: "#ebecea", accent: ["#c9d2f3", "#94a8ea", "#5c79dc", "#2447c9"] },
-  dark: { ink: "#e8e9eb", muted: "#9a9ea5", line: "#2a2c31", empty: "#1c1e22", accent: ["#26315e", "#3d51a3", "#6581e6", "#8aa2ff"] },
+  light: { ink: "#131416", muted: "#5b5e63", line: "#dcddda", empty: "#ebecea", accent: ["#c9d2f3", "#94a8ea", "#5c79dc", "#2447c9"], snake: "#e0442e" },
+  dark: { ink: "#e8e9eb", muted: "#9a9ea5", line: "#2a2c31", empty: "#1c1e22", accent: ["#26315e", "#3d51a3", "#6581e6", "#8aa2ff"], snake: "#ff6a52" },
 };
 
 async function json(url) {
@@ -40,6 +40,20 @@ async function tahun(y) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const bulan = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
 
+// Rute ular: menyapu penuh kolom yang ada isinya, lurus di kolom kosong. Jadi tidak pernah berbalik arah
+// atau menabrak badannya sendiri, dan semua kotak berisi pasti terlewati.
+function rute(sel, minggu) {
+  const jalur = [];
+  let y = 0;
+  for (let w = -8; w < minggu + 28; w++) {
+    jalur.push([w, y]);
+    if (!sel.slice(Math.max(w, 0) * 7, Math.max(w + 1, 0) * 7).some((d) => d?.count)) continue;
+    const arah = y ? -1 : 1;
+    for (let n = 0; n < 6; n++) jalur.push([w, (y += arah)]);
+  }
+  return jalur;
+}
+
 function svg(days, stats, t) {
   // tingkat warna = kuartil hari yang ada kontribusinya (cara GitHub)
   const isi = days.map((d) => d.count).filter(Boolean).sort((a, b) => a - b);
@@ -52,7 +66,19 @@ function svg(days, stats, t) {
   const C = 11, G = 3, X0 = 24, Y0 = 118;
   const W = Math.max(X0 * 2 + minggu * (C + G), 760), Hh = Y0 + 7 * (C + G) + 34;
 
-  const kotak = sel.map((d, k) => d && `<rect x="${X0 + Math.floor(k / 7) * (C + G)}" y="${Y0 + (k % 7) * (C + G)}" width="${C}" height="${C}" rx="2" fill="${warna(d.count)}"><title>${d.count} on ${d.date}</title></rect>`).filter(Boolean).join("");
+  const jalur = rute(sel, minggu), LANGKAH = 0.07, durasi = (jalur.length * LANGKAH).toFixed(2);
+  const tiba = new Map(jalur.map(([w, y], n) => [w * 7 + y, n * LANGKAH]));
+  const petak = (k, isi, sisip = "") => `<rect x="${X0 + Math.floor(k / 7) * (C + G)}" y="${Y0 + (k % 7) * (C + G)}" width="${C}" height="${C}" rx="2" fill="${isi}"${sisip}`;
+  // kotak kosong di bawah, kotak berisi di atasnya: "dimakan" = lapisan atas menghilang
+  const kotak = sel.map((d, k) => d && petak(k, t.empty) + "/>" + (d.count ? petak(k, warna(d.count), ` class="f" style="animation-delay:${tiba.get(k).toFixed(2)}s"`) + `><title>${d.count} on ${d.date}</title></rect>` : "")).filter(Boolean).join("");
+  const sudut = jalur.map(([w, y], n) => [w, y, n]).filter(([w, y, n]) => {
+    const a = jalur[n - 1], b = jalur[n + 1];
+    return !a || !b || w - a[0] !== b[0] - w || y - a[1] !== b[1] - y;
+  });
+  const gerak = sudut.map(([w, y, n]) => `${+((n / (jalur.length - 1)) * 100).toFixed(3)}%{transform:translate(${X0 + w * (C + G)}px,${Y0 + y * (C + G)}px)}`).join("");
+  const ular = [...Array(7).keys()].reverse().map((n) => `<g class="u" style="animation-delay:${(n * LANGKAH).toFixed(2)}s">${n
+    ? `<rect x="${n > 4 ? 1 : -1}" y="${n > 4 ? 1 : -1}" width="${n > 4 ? 9 : 13}" height="${n > 4 ? 9 : 13}" rx="4" fill="${t.snake}"/>`
+    : `<rect x="-3" y="-3" width="17" height="17" rx="5" fill="${t.snake}"/><circle cx="2.5" cy="5.5" r="2" fill="#fff"/><circle cx="8.5" cy="5.5" r="2" fill="#fff"/>`}</g>`).join("");
   let prev = "";
   const label = [];
   for (let w = 0; w < minggu; w++) {
@@ -65,11 +91,13 @@ function svg(days, stats, t) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${stats.total} GitHub contributions since ${stats.since}">
 <style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;fill:${t.muted};font-size:12px}.v{fill:${t.ink};font-size:24px;font-weight:600;letter-spacing:-.02em}.s{font-size:11px}</style>
+<style>.u{transform:translate(-40px,0);animation:ular ${durasi}s linear infinite}.f{animation:makan ${durasi}s linear infinite}@keyframes ular{${gerak}}@keyframes makan{0%,60%{opacity:0}66%,100%{opacity:1}}@media (prefers-reduced-motion:reduce){.u,.f{animation:none}}</style>
 <rect x=".5" y=".5" width="${W - 1}" height="${Hh - 1}" rx="6" fill="none" stroke="${t.line}"/>
 ${angka}
 <line x1="${X0}" x2="${W - X0}" y1="84" y2="84" stroke="${t.line}"/>
 ${label.join("")}
 ${kotak}
+${ular}
 <text x="${X0}" y="${Hh - 13}" class="s">Since ${esc(stats.sinceLabel)} · updated ${esc(stats.updated)}</text>
 <text x="${W - X0 - 150}" y="${Hh - 13}" class="s">Less</text>${skala}<text x="${W - X0}" y="${Hh - 13}" class="s" text-anchor="end">More</text>
 </svg>`;

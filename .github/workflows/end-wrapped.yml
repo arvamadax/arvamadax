@@ -1,7 +1,7 @@
 name: end-wrapped
 
-# Mengembalikan README ke bentuk normal setelah 2026 selesai.
-# Tanpa penanda wrapped-2026 di README, workflow ini tidak melakukan apa-apa.
+# Mengganti README Wrapped dengan README-2027.md setelah 2026 selesai.
+# Kalau README-2027.md sudah tidak ada, workflow ini tidak melakukan apa-apa.
 on:
   schedule:
     - cron: "5 17 31 12 *" # 1 Januari 00:05 WIB
@@ -12,21 +12,20 @@ permissions:
   contents: write
 
 jobs:
-  restore:
+  switch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Restore README
+      - name: Install README-2027.md
         run: |
-          # kedua penanda wajib ada: tanpa penanda akhir, sed menghapus sampai akhir file
-          if ! grep -q '^<!-- wrapped-2026:start -->' README.md || ! grep -q '^<!-- wrapped-2026:end -->' README.md; then
-            echo "No wrapped-2026 block, nothing to do"
+          if [ ! -f README-2027.md ]; then
+            echo "No README-2027.md, nothing to do"
             exit 0
           fi
-          sed -i -e '/^<!-- wrapped-2026:start -->/,/^<!-- wrapped-2026:end -->/d' -e '/wrapped-2026:restore/d' -e 's/^## Arva Mada Jayastu/# Arva Mada Jayastu/' README.md
+          git mv -f README-2027.md README.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -qam "Restore README after 2026 Wrapped"
+          git commit -qm "Switch to the 2027 README"
           git push -q
